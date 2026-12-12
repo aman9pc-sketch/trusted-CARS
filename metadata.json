@@ -1,0 +1,6 @@
+{
+  "name": "AutoCare Connect",
+  "description": "Trusted Car Service. Transparent Pricing. Easy Booking. Verified automobile service discovery, transparent pricing comparison, and end-to-end booking marketplace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

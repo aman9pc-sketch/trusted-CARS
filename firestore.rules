@@ -1,0 +1,1109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (single doc read only)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aman9pc@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaffForGarage(garageId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'mechanic_staff' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.garageId == garageId;
+    }
+
+    function isGarageOwner(garageId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/garages/$(garageId)) &&
+        get(/databases/$(database)/documents/garages/$(garageId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'email', 'emailVerified', 'garageId', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'displayName', 'email', 'emailVerified', 'garageId', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.role in ['customer', 'garage_partner', 'mechanic_staff', 'super_admin'] &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.emailVerified is bool &&
+        data.garageId is string && data.garageId.size() <= 128 &&
+        data.status in ['active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.grantedBy is string && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomerProfile(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'phone', 'city', 'locality', 'address', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'fullName', 'phone', 'city', 'locality', 'address', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.locality is string && data.locality.size() <= 80 &&
+        data.address is string && data.address.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['vehicleId', 'userId', 'registrationNumber', 'make', 'model', 'fuelType', 'year', 'odometerKm', 'lastServiceDate', 'nextRecommendedServiceDate', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['vehicleId', 'userId', 'registrationNumber', 'make', 'model', 'fuelType', 'year', 'odometerKm', 'lastServiceDate', 'nextRecommendedServiceDate', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        isValidId(data.vehicleId) &&
+        isValidId(data.userId) &&
+        data.registrationNumber is string && data.registrationNumber.size() >= 4 && data.registrationNumber.size() <= 20 &&
+        data.make is string && data.make.size() >= 2 && data.make.size() <= 50 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 60 &&
+        data.fuelType in ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'] &&
+        data.year is int && data.year >= 1985 && data.year <= 2030 &&
+        data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 2000000 &&
+        data.lastServiceDate is string && data.lastServiceDate.size() <= 32 &&
+        data.nextRecommendedServiceDate is string && data.nextRecommendedServiceDate.size() <= 32 &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGarage(data) {
+      return data.keys().hasAll(['garageId', 'ownerId', 'name', 'city', 'locality', 'address', 'operatingHours', 'dailyCapacity', 'serviceCategories', 'supportedBrands', 'availableSlots', 'verificationStatus', 'ratingAvg', 'reviewCount', 'coverImage', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['garageId', 'ownerId', 'name', 'city', 'locality', 'address', 'operatingHours', 'dailyCapacity', 'serviceCategories', 'supportedBrands', 'availableSlots', 'verificationStatus', 'ratingAvg', 'reviewCount', 'coverImage', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        isValidId(data.garageId) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.locality is string && data.locality.size() >= 2 && data.locality.size() <= 80 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 240 &&
+        data.operatingHours is string && data.operatingHours.size() >= 3 && data.operatingHours.size() <= 80 &&
+        data.dailyCapacity is int && data.dailyCapacity >= 1 && data.dailyCapacity <= 100 &&
+        data.serviceCategories is list && data.serviceCategories.size() >= 1 && data.serviceCategories.size() <= 15 && data.serviceCategories[0] is string &&
+        data.supportedBrands is list && data.supportedBrands.size() >= 1 && data.supportedBrands.size() <= 25 && data.supportedBrands[0] is string &&
+        data.availableSlots is list && data.availableSlots.size() >= 1 && data.availableSlots.size() <= 12 && data.availableSlots[0] is string &&
+        data.verificationStatus in ['Pending', 'Under Review', 'Approved', 'Rejected', 'Suspended'] &&
+        data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+        data.reviewCount is int && data.reviewCount >= 0 &&
+        data.coverImage is string && data.coverImage.size() <= 300 &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGaragePrivate(data) {
+      return data.keys().hasAll(['garageId', 'ownerId', 'ownerName', 'contactPhone', 'contactEmail', 'businessRegNumber', 'gstNumber', 'payoutUpi', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['garageId', 'ownerId', 'ownerName', 'contactPhone', 'contactEmail', 'businessRegNumber', 'gstNumber', 'payoutUpi', 'createdAt', 'updatedAt']) &&
+        isValidId(data.garageId) &&
+        isValidId(data.ownerId) &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100 &&
+        data.contactPhone is string && data.contactPhone.size() >= 10 && data.contactPhone.size() <= 20 &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160 &&
+        data.businessRegNumber is string && data.businessRegNumber.size() <= 60 &&
+        data.gstNumber is string && data.gstNumber.size() <= 30 &&
+        data.payoutUpi is string && data.payoutUpi.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGarageStaff(data) {
+      return data.keys().hasAll(['staffId', 'garageId', 'ownerId', 'staffUid', 'staffEmail', 'name', 'role', 'specialization', 'phone', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['staffId', 'garageId', 'ownerId', 'staffUid', 'staffEmail', 'name', 'role', 'specialization', 'phone', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidId(data.staffId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.ownerId) &&
+        data.staffUid is string && data.staffUid.size() <= 128 &&
+        data.staffEmail is string && data.staffEmail.size() <= 160 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.role in ['Senior Mechanic', 'Service Advisor', 'Technician', 'Detailing Specialist'] &&
+        data.specialization is string && data.specialization.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['inviteEmail', 'staffId', 'garageId', 'garageName', 'ownerId', 'role', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['inviteEmail', 'staffId', 'garageId', 'garageName', 'ownerId', 'role', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.inviteEmail is string && data.inviteEmail.size() >= 3 && data.inviteEmail.size() <= 160 &&
+        isValidId(data.staffId) &&
+        isValidId(data.garageId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        isValidId(data.ownerId) &&
+        data.role in ['Senior Mechanic', 'Service Advisor', 'Technician', 'Detailing Specialist'] &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll(['serviceId', 'name', 'category', 'description', 'baseBenchmarkPrice', 'estimatedDurationMinutes', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['serviceId', 'name', 'category', 'description', 'baseBenchmarkPrice', 'estimatedDurationMinutes', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidId(data.serviceId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.baseBenchmarkPrice is number && data.baseBenchmarkPrice >= 0 && data.baseBenchmarkPrice <= 500000 &&
+        data.estimatedDurationMinutes is int && data.estimatedDurationMinutes >= 10 && data.estimatedDurationMinutes <= 2400 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServicePrice(data) {
+      return data.keys().hasAll(['priceId', 'garageId', 'ownerId', 'garageName', 'serviceId', 'serviceName', 'category', 'vehicleSegment', 'labourCharge', 'partsEstimate', 'additionalCharges', 'taxPercent', 'totalEstimate', 'durationMinutes', 'warrantyText', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['priceId', 'garageId', 'ownerId', 'garageName', 'serviceId', 'serviceName', 'category', 'vehicleSegment', 'labourCharge', 'partsEstimate', 'additionalCharges', 'taxPercent', 'totalEstimate', 'durationMinutes', 'warrantyText', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidId(data.priceId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.ownerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        isValidId(data.serviceId) &&
+        data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 100 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.vehicleSegment in ['All', 'Hatchback', 'Sedan', 'SUV'] &&
+        data.labourCharge is number && data.labourCharge >= 0 &&
+        data.partsEstimate is number && data.partsEstimate >= 0 &&
+        data.additionalCharges is number && data.additionalCharges >= 0 &&
+        data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 40 &&
+        data.totalEstimate is number && data.totalEstimate >= 0 &&
+        data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 2400 &&
+        data.warrantyText is string && data.warrantyText.size() <= 120 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'vehicleId', 'vehicleLabel', 'vehicleReg', 'serviceId', 'serviceName', 'serviceCategory', 'appointmentDate', 'timeSlot', 'status', 'originalEstimateTotal', 'revisedEstimateTotal', 'finalBillAmount', 'commissionRate', 'commissionAmount', 'garagePayable', 'assignedStaffId', 'assignedStaffName', 'assignedStaffUid', 'customerNotes', 'cancellationReason', 'paymentMethod', 'paymentStatus', 'reviewSubmitted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'vehicleId', 'vehicleLabel', 'vehicleReg', 'serviceId', 'serviceName', 'serviceCategory', 'appointmentDate', 'timeSlot', 'status', 'originalEstimateTotal', 'revisedEstimateTotal', 'finalBillAmount', 'commissionRate', 'commissionAmount', 'garagePayable', 'assignedStaffId', 'assignedStaffName', 'assignedStaffUid', 'customerNotes', 'cancellationReason', 'paymentMethod', 'paymentStatus', 'reviewSubmitted', 'createdAt', 'updatedAt']) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        isValidId(data.vehicleId) &&
+        data.vehicleLabel is string && data.vehicleLabel.size() >= 3 && data.vehicleLabel.size() <= 140 &&
+        data.vehicleReg is string && data.vehicleReg.size() >= 4 && data.vehicleReg.size() <= 24 &&
+        isValidId(data.serviceId) &&
+        data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 100 &&
+        data.serviceCategory is string && data.serviceCategory.size() >= 2 && data.serviceCategory.size() <= 60 &&
+        data.appointmentDate is string && data.appointmentDate.size() >= 8 && data.appointmentDate.size() <= 20 &&
+        data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 40 &&
+        data.status in ['Pending', 'Accepted', 'Rejected', 'Confirmed', 'Vehicle Received', 'Inspection', 'Estimate Awaiting Approval', 'Service In Progress', 'Ready for Collection', 'Completed', 'Cancelled'] &&
+        data.originalEstimateTotal is number && data.originalEstimateTotal >= 0 &&
+        data.revisedEstimateTotal is number && data.revisedEstimateTotal >= 0 &&
+        data.finalBillAmount is number && data.finalBillAmount >= 0 &&
+        data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        data.commissionAmount is number && data.commissionAmount >= 0 &&
+        data.garagePayable is number && data.garagePayable >= 0 &&
+        data.assignedStaffId is string && data.assignedStaffId.size() <= 128 &&
+        data.assignedStaffName is string && data.assignedStaffName.size() <= 100 &&
+        data.assignedStaffUid is string && data.assignedStaffUid.size() <= 128 &&
+        data.customerNotes is string && data.customerNotes.size() <= 500 &&
+        data.cancellationReason is string && data.cancellationReason.size() <= 300 &&
+        data.paymentMethod in ['Pay at Garage', 'Cash', 'UPI Recorded'] &&
+        data.paymentStatus in ['Unpaid', 'Recorded'] &&
+        data.reviewSubmitted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBookingLock(data) {
+      return data.keys().hasAll(['lockId', 'bookingId', 'customerId', 'createdAt']) &&
+        data.keys().hasOnly(['lockId', 'bookingId', 'customerId', 'createdAt']) &&
+        isValidId(data.lockId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStatusHistory(data) {
+      return data.keys().hasAll(['historyId', 'bookingId', 'customerId', 'garageId', 'garageOwnerId', 'fromStatus', 'toStatus', 'changedByUid', 'changedByRole', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['historyId', 'bookingId', 'customerId', 'garageId', 'garageOwnerId', 'fromStatus', 'toStatus', 'changedByUid', 'changedByRole', 'note', 'createdAt']) &&
+        isValidId(data.historyId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.fromStatus is string && data.fromStatus.size() <= 40 &&
+        data.toStatus is string && data.toStatus.size() >= 2 && data.toStatus.size() <= 40 &&
+        isValidId(data.changedByUid) &&
+        data.changedByRole is string && data.changedByRole.size() >= 2 && data.changedByRole.size() <= 40 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEstimate(data) {
+      return data.keys().hasAll(['estimateId', 'bookingId', 'customerId', 'garageId', 'garageOwnerId', 'version', 'labourCharge', 'partsCost', 'additionalCharges', 'taxAmount', 'totalAmount', 'inspectionNotes', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['estimateId', 'bookingId', 'customerId', 'garageId', 'garageOwnerId', 'version', 'labourCharge', 'partsCost', 'additionalCharges', 'taxAmount', 'totalAmount', 'inspectionNotes', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.estimateId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.version in ['original', 'revised'] &&
+        data.labourCharge is number && data.labourCharge >= 0 &&
+        data.partsCost is number && data.partsCost >= 0 &&
+        data.additionalCharges is number && data.additionalCharges >= 0 &&
+        data.taxAmount is number && data.taxAmount >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.inspectionNotes is string && data.inspectionNotes.size() <= 500 &&
+        data.status in ['Submitted', 'Approved', 'Declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEstimateApproval(data) {
+      return data.keys().hasAll(['approvalId', 'estimateId', 'bookingId', 'customerId', 'garageId', 'decision', 'approvedAmount', 'customerRemark', 'createdAt']) &&
+        data.keys().hasOnly(['approvalId', 'estimateId', 'bookingId', 'customerId', 'garageId', 'decision', 'approvedAmount', 'customerRemark', 'createdAt']) &&
+        isValidId(data.approvalId) &&
+        isValidId(data.estimateId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.garageId) &&
+        data.decision in ['Approved', 'Declined'] &&
+        data.approvedAmount is number && data.approvedAmount >= 0 &&
+        data.customerRemark is string && data.customerRemark.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['invoiceId', 'invoiceNumber', 'bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'vehicleLabel', 'servicesSummary', 'labourCharge', 'partsCost', 'additionalCharges', 'taxAmount', 'finalTotal', 'commissionRate', 'commissionAmount', 'garagePayable', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['invoiceId', 'invoiceNumber', 'bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'vehicleLabel', 'servicesSummary', 'labourCharge', 'partsCost', 'additionalCharges', 'taxAmount', 'finalTotal', 'commissionRate', 'commissionAmount', 'garagePayable', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+        isValidId(data.invoiceId) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 40 &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        data.vehicleLabel is string && data.vehicleLabel.size() <= 140 &&
+        data.servicesSummary is string && data.servicesSummary.size() <= 300 &&
+        data.labourCharge is number && data.labourCharge >= 0 &&
+        data.partsCost is number && data.partsCost >= 0 &&
+        data.additionalCharges is number && data.additionalCharges >= 0 &&
+        data.taxAmount is number && data.taxAmount >= 0 &&
+        data.finalTotal is number && data.finalTotal >= 0 &&
+        data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        data.commissionAmount is number && data.commissionAmount >= 0 &&
+        data.garagePayable is number && data.garagePayable >= 0 &&
+        data.paymentStatus in ['Pending', 'Recorded'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceHistory(data) {
+      return data.keys().hasAll(['recordId', 'vehicleId', 'customerId', 'bookingId', 'garageId', 'garageOwnerId', 'garageName', 'serviceDate', 'servicesPerformed', 'partsReplaced', 'labourCharges', 'finalBill', 'mechanicNotes', 'invoiceId', 'nextRecommendedServiceDate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['recordId', 'vehicleId', 'customerId', 'bookingId', 'garageId', 'garageOwnerId', 'garageName', 'serviceDate', 'servicesPerformed', 'partsReplaced', 'labourCharges', 'finalBill', 'mechanicNotes', 'invoiceId', 'nextRecommendedServiceDate', 'createdAt', 'updatedAt']) &&
+        isValidId(data.recordId) &&
+        isValidId(data.vehicleId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        data.serviceDate is string && data.serviceDate.size() >= 8 && data.serviceDate.size() <= 24 &&
+        data.servicesPerformed is string && data.servicesPerformed.size() >= 2 && data.servicesPerformed.size() <= 300 &&
+        data.partsReplaced is string && data.partsReplaced.size() <= 300 &&
+        data.labourCharges is number && data.labourCharges >= 0 &&
+        data.finalBill is number && data.finalBill >= 0 &&
+        data.mechanicNotes is string && data.mechanicNotes.size() <= 500 &&
+        data.invoiceId is string && data.invoiceId.size() <= 128 &&
+        data.nextRecommendedServiceDate is string && data.nextRecommendedServiceDate.size() <= 24 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['reviewId', 'bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'rating', 'comment', 'isVerifiedBooking', 'garageResponse', 'moderationStatus', 'reportReason', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['reviewId', 'bookingId', 'customerId', 'customerName', 'garageId', 'garageOwnerId', 'garageName', 'rating', 'comment', 'isVerifiedBooking', 'garageResponse', 'moderationStatus', 'reportReason', 'createdAt', 'updatedAt']) &&
+        isValidId(data.reviewId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 600 &&
+        data.isVerifiedBooking is bool &&
+        data.garageResponse is string && data.garageResponse.size() <= 500 &&
+        data.moderationStatus in ['Published', 'Flagged', 'Hidden'] &&
+        data.reportReason is string && data.reportReason.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notificationId', 'userId', 'bookingId', 'title', 'message', 'type', 'isRead', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['notificationId', 'userId', 'bookingId', 'title', 'message', 'type', 'isRead', 'createdAt', 'updatedAt']) &&
+        isValidId(data.notificationId) &&
+        isValidId(data.userId) &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 400 &&
+        data.type in ['booking', 'inspection', 'estimate', 'completion', 'reminder', 'support'] &&
+        data.isRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['ticketId', 'customerId', 'customerName', 'bookingId', 'category', 'priority', 'status', 'subject', 'description', 'refundRequested', 'refundStatus', 'satisfactionRating', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ticketId', 'customerId', 'customerName', 'bookingId', 'category', 'priority', 'status', 'subject', 'description', 'refundRequested', 'refundStatus', 'satisfactionRating', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ticketId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.category in ['Booking Issue', 'Billing & Estimate', 'Service Quality', 'Refund Request', 'General Enquiry'] &&
+        data.priority in ['Low', 'Medium', 'High'] &&
+        data.status in ['Open', 'In Progress', 'Resolved', 'Closed'] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+        data.refundRequested is bool &&
+        data.refundStatus in ['None', 'Requested', 'Approved', 'Settled'] &&
+        data.satisfactionRating is int && data.satisfactionRating >= 0 && data.satisfactionRating <= 5 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll(['messageId', 'ticketId', 'customerId', 'senderUid', 'senderRole', 'senderName', 'body', 'isInternalNote', 'createdAt']) &&
+        data.keys().hasOnly(['messageId', 'ticketId', 'customerId', 'senderUid', 'senderRole', 'senderName', 'body', 'isInternalNote', 'createdAt']) &&
+        isValidId(data.messageId) &&
+        isValidId(data.ticketId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.senderUid) &&
+        data.senderRole in ['customer', 'super_admin'] &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.isInternalNote is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettlement(data) {
+      return data.keys().hasAll(['settlementId', 'garageId', 'garageOwnerId', 'garageName', 'bookingId', 'grossAmount', 'commissionRate', 'commissionAmount', 'garagePayable', 'variableCostEstimate', 'settlementStatus', 'referenceNote', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['settlementId', 'garageId', 'garageOwnerId', 'garageName', 'bookingId', 'grossAmount', 'commissionRate', 'commissionAmount', 'garagePayable', 'variableCostEstimate', 'settlementStatus', 'referenceNote', 'createdAt', 'updatedAt']) &&
+        isValidId(data.settlementId) &&
+        isValidId(data.garageId) &&
+        isValidId(data.garageOwnerId) &&
+        data.garageName is string && data.garageName.size() >= 2 && data.garageName.size() <= 120 &&
+        isValidId(data.bookingId) &&
+        data.grossAmount is number && data.grossAmount >= 0 &&
+        data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 50 &&
+        data.commissionAmount is number && data.commissionAmount >= 0 &&
+        data.garagePayable is number && data.garagePayable >= 0 &&
+        data.variableCostEstimate is number && data.variableCostEstimate >= 0 &&
+        data.settlementStatus in ['Pending', 'Settled', 'Refunded'] &&
+        data.referenceNote is string && data.referenceNote.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSetting(data) {
+      return data.keys().hasAll(['defaultCommissionRate', 'avgTransactionAssumption', 'expectedRevenuePerTx', 'variableCostPerTx', 'monthlyFixedCost', 'pilotCity', 'cancellationWindowHours', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['defaultCommissionRate', 'avgTransactionAssumption', 'expectedRevenuePerTx', 'variableCostPerTx', 'monthlyFixedCost', 'pilotCity', 'cancellationWindowHours', 'updatedBy', 'updatedAt']) &&
+        data.defaultCommissionRate is number && data.defaultCommissionRate >= 0 && data.defaultCommissionRate <= 50 &&
+        data.avgTransactionAssumption is number && data.avgTransactionAssumption >= 0 &&
+        data.expectedRevenuePerTx is number && data.expectedRevenuePerTx >= 0 &&
+        data.variableCostPerTx is number && data.variableCostPerTx >= 0 &&
+        data.monthlyFixedCost is number && data.monthlyFixedCost >= 0 &&
+        data.pilotCity is string && data.pilotCity.size() >= 2 && data.pilotCity.size() <= 60 &&
+        data.cancellationWindowHours is int && data.cancellationWindowHours >= 0 && data.cancellationWindowHours <= 72 &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['logId', 'actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        isValidId(data.logId) &&
+        isValidId(data.actorUid) &&
+        data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 40 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+        data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 60 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (RBAC protected: public signup can only register 'customer')
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status == 'active' &&
+        (
+          incoming().role == 'customer' ||
+          (isVerifiedUser() && request.auth.token.email == 'aman9pc@gmail.com' && incoming().role == 'super_admin')
+        );
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().garageId == existing().garageId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'emailVerified', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser() &&
+            request.auth.uid == userId &&
+            existing().role == 'customer' &&
+            incoming().role == 'garage_partner' &&
+            incoming().status == existing().status &&
+            isValidId(incoming().garageId) &&
+            existsAfter(/databases/$(database)/documents/garages/$(incoming().garageId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'garageId', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser() &&
+            request.auth.uid == userId &&
+            existing().role == 'customer' &&
+            incoming().role == 'mechanic_staff' &&
+            incoming().status == existing().status &&
+            isValidId(incoming().garageId) &&
+            exists(/databases/$(database)/documents/garage_staff_invites/$(request.auth.token.email)) &&
+            get(/databases/$(database)/documents/garage_staff_invites/$(request.auth.token.email)).data.isActive == true &&
+            get(/databases/$(database)/documents/garage_staff_invites/$(request.auth.token.email)).data.garageId == incoming().garageId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'garageId', 'updatedAt'])
+          )
+        );
+    }
+
+    // 2. Super Admin Registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(adminId) && isValidAdmin(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        (
+          (request.auth.uid == adminId && request.auth.token.email == 'aman9pc@gmail.com') ||
+          isAdmin()
+        );
+      allow update, delete: if false;
+    }
+
+    // 3. Customer Profiles (PII Isolated)
+    match /customer_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidCustomerProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && isValidCustomerProfile(incoming()) &&
+        (request.auth.uid == userId || isAdmin()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'city', 'locality', 'address', 'updatedAt']);
+    }
+
+    // 4. Vehicles
+    match /vehicles/{vehicleId} {
+      allow get: if isSignedIn() && isValidId(vehicleId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(vehicleId) && isValidVehicle(incoming()) &&
+        incoming().vehicleId == vehicleId &&
+        incoming().userId == request.auth.uid &&
+        incoming().isDeleted == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(vehicleId) && isValidVehicle(incoming()) &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().vehicleId == existing().vehicleId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['registrationNumber', 'make', 'model', 'fuelType', 'year', 'odometerKm', 'lastServiceDate', 'nextRecommendedServiceDate', 'isDeleted', 'updatedAt'])
+        );
+    }
+
+    // 5. Garages (Public listings restricted to Approved; owners and admins can read their own)
+    match /garages/{garageId} {
+      allow get: if isValidId(garageId) && (
+        (existing().verificationStatus == 'Approved' && existing().isDeleted == false) ||
+        (isSignedIn() && (existing().ownerId == request.auth.uid || isStaffForGarage(garageId) || isAdmin()))
+      );
+      allow list: if (existing().verificationStatus == 'Approved' && existing().isDeleted == false) ||
+        (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedUser() && isValidId(garageId) && isValidGarage(incoming()) &&
+        incoming().garageId == garageId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().ratingAvg == 0 &&
+        incoming().reviewCount == 0 &&
+        incoming().isDeleted == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().verificationStatus == 'Pending');
+      allow update: if isVerifiedUser() && isValidId(garageId) && isValidGarage(incoming()) &&
+        incoming().garageId == existing().garageId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().ratingAvg == existing().ratingAvg &&
+            incoming().reviewCount == existing().reviewCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'locality', 'address', 'operatingHours', 'dailyCapacity', 'serviceCategories', 'supportedBrands', 'availableSlots', 'coverImage', 'updatedAt'])
+          )
+        );
+    }
+
+    // 5b. Garage Private Compliance & Contact PII (Split Collection)
+    match /garages/{garageId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(garageId) && isValidId(docId) && (isGarageOwner(garageId) || isAdmin());
+      allow list: if isSignedIn() && isValidId(garageId) && (isGarageOwner(garageId) || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(garageId) && isValidId(docId) && isValidGaragePrivate(incoming()) &&
+        docId == 'compliance' &&
+        incoming().garageId == garageId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isGarageOwner(garageId) || existsAfter(/databases/$(database)/documents/garages/$(garageId)));
+      allow update: if isVerifiedUser() && isValidId(garageId) && isValidId(docId) && isValidGaragePrivate(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().garageId == existing().garageId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'contactPhone', 'contactEmail', 'businessRegNumber', 'gstNumber', 'payoutUpi', 'updatedAt']);
+    }
+
+    // 6. Garage Staff
+    match /garage_staff/{staffId} {
+      allow get: if isSignedIn() && isValidId(staffId) && (
+        existing().ownerId == request.auth.uid ||
+        existing().staffUid == request.auth.uid ||
+        (isVerifiedUser() && existing().staffEmail == request.auth.token.email) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || existing().staffUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(staffId) && isValidGarageStaff(incoming()) &&
+        incoming().staffId == staffId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerId == request.auth.uid && isGarageOwner(incoming().garageId)));
+      allow update: if isVerifiedUser() && isValidId(staffId) && isValidGarageStaff(incoming()) &&
+        incoming().staffId == existing().staffId &&
+        incoming().garageId == existing().garageId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            (existing().ownerId == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['staffUid', 'staffEmail', 'name', 'role', 'specialization', 'phone', 'isActive', 'updatedAt'])
+          ) ||
+          (
+            existing().staffEmail == request.auth.token.email &&
+            incoming().staffUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['staffUid', 'updatedAt'])
+          )
+        );
+    }
+
+    // 6b. Garage Staff Invitations (Keyed by lowercase email)
+    match /garage_staff_invites/{inviteEmail} {
+      allow get: if isSignedIn() && (
+        (isVerifiedUser() && request.auth.token.email == inviteEmail) ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidStaffInvite(incoming()) &&
+        incoming().inviteEmail == inviteEmail &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerId == request.auth.uid && isGarageOwner(incoming().garageId)));
+      allow update: if isVerifiedUser() && isValidStaffInvite(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().inviteEmail == existing().inviteEmail &&
+        incoming().garageId == existing().garageId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'role', 'updatedAt']);
+    }
+
+    // 7. Master Services Catalogue
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidServiceItem(incoming()) &&
+        incoming().serviceId == serviceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(serviceId) && isValidServiceItem(incoming()) &&
+        incoming().serviceId == existing().serviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // 8. Service Prices (Transparent Garage Estimates)
+    match /service_prices/{priceId} {
+      allow get: if isValidId(priceId) && (
+        (existing().isActive == true && get(/databases/$(database)/documents/garages/$(existing().garageId)).data.verificationStatus == 'Approved') ||
+        (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin()))
+      );
+      allow list: if existing().isActive == true || (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedUser() && isValidId(priceId) && isValidServicePrice(incoming()) &&
+        incoming().priceId == priceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().ownerId == request.auth.uid && isGarageOwner(incoming().garageId)));
+      allow update: if isVerifiedUser() && isValidId(priceId) && isValidServicePrice(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().priceId == existing().priceId &&
+        incoming().garageId == existing().garageId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['serviceName', 'category', 'vehicleSegment', 'labourCharge', 'partsEstimate', 'additionalCharges', 'taxPercent', 'totalEstimate', 'durationMinutes', 'warrantyText', 'isActive', 'updatedAt']);
+    }
+
+    // 9. Bookings (End-to-End Lifecycle + Role-Gated Action Updates + Terminal Locking)
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        existing().assignedStaffUid == request.auth.uid ||
+        isStaffForGarage(existing().garageId) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        existing().assignedStaffUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(bookingId) && isValidBooking(incoming()) &&
+        incoming().bookingId == bookingId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().reviewSubmitted == false &&
+        incoming().paymentStatus == 'Unpaid' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/vehicles/$(incoming().vehicleId)) &&
+        get(/databases/$(database)/documents/vehicles/$(incoming().vehicleId)).data.userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/garages/$(incoming().garageId)) &&
+        get(/databases/$(database)/documents/garages/$(incoming().garageId)).data.verificationStatus == 'Approved' &&
+        get(/databases/$(database)/documents/garages/$(incoming().garageId)).data.isDeleted == false;
+      allow update: if isVerifiedUser() && isValidId(bookingId) && isValidBooking(incoming()) &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().customerId == existing().customerId &&
+        incoming().garageId == existing().garageId &&
+        incoming().garageOwnerId == existing().garageOwnerId &&
+        incoming().vehicleId == existing().vehicleId &&
+        incoming().originalEstimateTotal == existing().originalEstimateTotal &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          // Terminal state guard: Completed, Cancelled, Rejected bookings are locked for non-admins (except reviewSubmitted flag by customer after completion)
+          (
+            existing().status == 'Completed' &&
+            existing().customerId == request.auth.uid &&
+            existing().reviewSubmitted == false &&
+            incoming().reviewSubmitted == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewSubmitted', 'updatedAt'])
+          ) ||
+          (
+            !(existing().status in ['Completed', 'Cancelled', 'Rejected']) &&
+            (
+              // Action 1: Customer cancels booking before Service In Progress
+              (
+                existing().customerId == request.auth.uid &&
+                existing().status in ['Pending', 'Accepted', 'Confirmed'] &&
+                incoming().status == 'Cancelled' &&
+                incoming().commissionRate == existing().commissionRate &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReason', 'updatedAt'])
+              ) ||
+              // Action 2: Customer approves or declines revised estimate
+              (
+                existing().customerId == request.auth.uid &&
+                existing().status == 'Estimate Awaiting Approval' &&
+                incoming().status in ['Service In Progress', 'Cancelled'] &&
+                incoming().commissionRate == existing().commissionRate &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReason', 'updatedAt'])
+              ) ||
+              // Action 3: Customer confirms collection -> Completed
+              (
+                existing().customerId == request.auth.uid &&
+                existing().status == 'Ready for Collection' &&
+                incoming().status == 'Completed' &&
+                incoming().commissionRate == existing().commissionRate &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              ) ||
+              // Action 4: Garage partner / assigned staff updates operational stage (cannot touch commissionRate!)
+              (
+                (existing().garageOwnerId == request.auth.uid || isStaffForGarage(existing().garageId)) &&
+                incoming().commissionRate == existing().commissionRate &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revisedEstimateTotal', 'finalBillAmount', 'commissionAmount', 'garagePayable', 'assignedStaffId', 'assignedStaffName', 'assignedStaffUid', 'paymentMethod', 'paymentStatus', 'updatedAt'])
+              )
+            )
+          )
+        );
+    }
+
+    // 10. Booking Locks (Atomic Duplicate Prevention)
+    match /booking_locks/{lockId} {
+      allow get: if isSignedIn() && isValidId(lockId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(lockId) && isValidBookingLock(incoming()) &&
+        incoming().lockId == lockId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId));
+      allow delete: if isVerifiedUser() && isValidId(lockId) && (existing().customerId == request.auth.uid || isAdmin());
+    }
+
+    // 11. Booking Status History (Immutable Audit Trail)
+    match /booking_status_history/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isStaffForGarage(existing().garageId) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(historyId) && isValidStatusHistory(incoming()) &&
+        incoming().historyId == historyId &&
+        incoming().changedByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 12. Estimates
+    match /estimates/{estimateId} {
+      allow get: if isSignedIn() && isValidId(estimateId) && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isStaffForGarage(existing().garageId) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(estimateId) && isValidEstimate(incoming()) &&
+        incoming().estimateId == estimateId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().customerId == request.auth.uid || incoming().garageOwnerId == request.auth.uid || isStaffForGarage(incoming().garageId));
+      allow update: if isVerifiedUser() && isValidId(estimateId) && isValidEstimate(incoming()) &&
+        incoming().estimateId == existing().estimateId &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().customerId == existing().customerId &&
+        incoming().garageId == existing().garageId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().customerId == request.auth.uid &&
+            existing().status == 'Submitted' &&
+            incoming().status in ['Approved', 'Declined'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+    }
+
+    // 13. Estimate Approvals (Immutable)
+    match /estimate_approvals/{approvalId} {
+      allow get: if isSignedIn() && isValidId(approvalId) && (existing().customerId == request.auth.uid || isGarageOwner(existing().garageId) || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(approvalId) && isValidEstimateApproval(incoming()) &&
+        incoming().approvalId == approvalId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 14. Invoices (Deterministic ID inv_{bookingId} prevents duplicates)
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(invoiceId) && isValidInvoice(incoming()) &&
+        incoming().invoiceId == invoiceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.commissionRate == incoming().commissionRate &&
+        (
+          isAdmin() ||
+          (
+            incoming().garageOwnerId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.garageOwnerId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status in ['Service In Progress', 'Ready for Collection']
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(invoiceId) && isValidInvoice(incoming()) &&
+        (isAdmin() || existing().garageOwnerId == request.auth.uid) &&
+        incoming().invoiceId == existing().invoiceId &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().commissionRate == existing().commissionRate &&
+        incoming().finalTotal == existing().finalTotal &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']);
+    }
+
+    // 15. Vehicle Service History
+    match /vehicle_service_history/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        existing().garageOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() && isValidId(recordId) && isValidServiceHistory(incoming()) &&
+        incoming().recordId == recordId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().garageOwnerId == request.auth.uid);
+      allow update: if isAdmin() && isValidId(recordId) && isValidServiceHistory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // 16. Reviews (Only verified completed bookings may submit)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().moderationStatus == 'Published' || (isSignedIn() && (existing().customerId == request.auth.uid || existing().garageOwnerId == request.auth.uid || isAdmin())));
+      allow list: if existing().moderationStatus == 'Published' || (isSignedIn() && (existing().customerId == request.auth.uid || existing().garageOwnerId == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedUser() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().reviewId == reviewId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().isVerifiedBooking == true &&
+        incoming().moderationStatus == 'Published' &&
+        incoming().garageResponse == '' &&
+        incoming().reportReason == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed';
+      allow update: if isVerifiedUser() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().reviewId == existing().reviewId &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().customerId == existing().customerId &&
+        incoming().rating == existing().rating &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().garageOwnerId == request.auth.uid &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['garageResponse', 'updatedAt'])
+          ) ||
+          (
+            incoming().moderationStatus == 'Flagged' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'reportReason', 'updatedAt'])
+          )
+        );
+    }
+
+    // 17. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().notificationId == notificationId &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().userId == request.auth.uid ||
+          (
+            isValidId(incoming().bookingId) &&
+            existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(notificationId) && isValidNotification(incoming()) &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().notificationId == existing().notificationId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+    }
+
+    // 18. Support Tickets
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+        incoming().ticketId == ticketId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'Open' &&
+        incoming().satisfactionRating == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().refundRequested == false || incoming().refundStatus == 'Requested');
+      allow update: if isVerifiedUser() && isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+        incoming().ticketId == existing().ticketId &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().customerId == request.auth.uid &&
+            incoming().refundStatus == existing().refundStatus &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['satisfactionRating', 'updatedAt'])
+          )
+        );
+    }
+
+    // 19. Support Messages (Internal notes strictly hidden from customers)
+    match /support_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid && existing().isInternalNote == false)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (existing().customerId == request.auth.uid && existing().isInternalNote == false)
+      );
+      allow create: if isVerifiedUser() && isValidId(messageId) && isValidSupportMessage(incoming()) &&
+        incoming().messageId == messageId &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().customerId == request.auth.uid &&
+            incoming().senderRole == 'customer' &&
+            incoming().isInternalNote == false
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // 20. Settlements (Financial Ledger)
+    match /settlements/{settlementId} {
+      allow get: if isSignedIn() && isValidId(settlementId) && (existing().garageOwnerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().garageOwnerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(settlementId) && isValidSettlement(incoming()) &&
+        incoming().settlementId == settlementId &&
+        incoming().settlementStatus == 'Pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.commissionRate == incoming().commissionRate &&
+        (
+          isAdmin() ||
+          (
+            incoming().garageOwnerId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.garageOwnerId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status in ['Service In Progress', 'Ready for Collection']
+          )
+        );
+      allow update: if isAdmin() && isValidId(settlementId) && isValidSettlement(incoming()) &&
+        incoming().settlementId == existing().settlementId &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // 21. Platform Settings
+    match /platform_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidPlatformSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+    }
+
+    // 22. Audit Logs (Immutable)
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

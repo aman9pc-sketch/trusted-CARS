@@ -1,0 +1,504 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user identity and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["customer", "garage_partner", "mechanic_staff", "super_admin"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "emailVerified": { "type": "boolean" },
+        "garageId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "displayName", "email", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Verified Super Admin registry document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Private PII profile for a customer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "locality": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "phone", "city", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Customer registered vehicle.",
+      "type": "object",
+      "properties": {
+        "vehicleId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registrationNumber": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^[A-Z0-9\\-\\s]+$" },
+        "make": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fuelType": { "type": "string", "enum": ["Petrol", "Diesel", "CNG", "Electric", "Hybrid"] },
+        "year": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "lastServiceDate": { "type": "string", "maxLength": 32 },
+        "nextRecommendedServiceDate": { "type": "string", "maxLength": 32 },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vehicleId", "userId", "registrationNumber", "make", "model", "fuelType", "year", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "Garage": {
+      "title": "Garage",
+      "description": "Public garage workshop listing.",
+      "type": "object",
+      "properties": {
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "locality": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "operatingHours": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "dailyCapacity": { "type": "number" },
+        "serviceCategories": { "type": "array" },
+        "supportedBrands": { "type": "array" },
+        "availableSlots": { "type": "array" },
+        "verificationStatus": { "type": "string", "enum": ["Pending", "Under Review", "Approved", "Rejected", "Suspended"] },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "coverImage": { "type": "string", "maxLength": 300 },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["garageId", "ownerId", "name", "city", "locality", "address", "operatingHours", "dailyCapacity", "serviceCategories", "supportedBrands", "verificationStatus", "ratingAvg", "reviewCount", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "GaragePrivateCompliance": {
+      "title": "GaragePrivateCompliance",
+      "description": "Protected owner contact, GST, and registration compliance records.",
+      "type": "object",
+      "properties": {
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "contactPhone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "businessRegNumber": { "type": "string", "maxLength": 60 },
+        "gstNumber": { "type": "string", "maxLength": 30 },
+        "payoutUpi": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["garageId", "ownerId", "ownerName", "contactPhone", "contactEmail", "createdAt", "updatedAt"]
+    },
+    "GarageStaff": {
+      "title": "GarageStaff",
+      "description": "Mechanic or service advisor assigned to a garage.",
+      "type": "object",
+      "properties": {
+        "staffId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffUid": { "type": "string", "maxLength": 128 },
+        "staffEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["Senior Mechanic", "Service Advisor", "Technician", "Detailing Specialist"] },
+        "specialization": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffId", "garageId", "ownerId", "name", "role", "phone", "isActive", "createdAt", "updatedAt"]
+    },
+    "ServiceCategoryItem": {
+      "title": "ServiceCategoryItem",
+      "description": "Master platform service catalogue item.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "baseBenchmarkPrice": { "type": "number" },
+        "estimatedDurationMinutes": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "name", "category", "baseBenchmarkPrice", "estimatedDurationMinutes", "isActive", "createdAt", "updatedAt"]
+    },
+    "ServicePrice": {
+      "title": "ServicePrice",
+      "description": "Transparent garage-specific service price breakdown.",
+      "type": "object",
+      "properties": {
+        "priceId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "vehicleSegment": { "type": "string", "enum": ["All", "Hatchback", "Sedan", "SUV"] },
+        "labourCharge": { "type": "number" },
+        "partsEstimate": { "type": "number" },
+        "additionalCharges": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "totalEstimate": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "warrantyText": { "type": "string", "maxLength": 120 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["priceId", "garageId", "ownerId", "garageName", "serviceId", "serviceName", "category", "vehicleSegment", "labourCharge", "partsEstimate", "additionalCharges", "taxPercent", "totalEstimate", "durationMinutes", "isActive", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "End-to-end service booking lifecycle record.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "vehicleId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleLabel": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "vehicleReg": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "serviceId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "serviceCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "appointmentDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlot": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Accepted", "Rejected", "Confirmed", "Vehicle Received", "Inspection", "Estimate Awaiting Approval", "Service In Progress", "Ready for Collection", "Completed", "Cancelled"]
+        },
+        "originalEstimateTotal": { "type": "number" },
+        "revisedEstimateTotal": { "type": "number" },
+        "finalBillAmount": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "garagePayable": { "type": "number" },
+        "assignedStaffId": { "type": "string", "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "maxLength": 100 },
+        "assignedStaffUid": { "type": "string", "maxLength": 128 },
+        "customerNotes": { "type": "string", "maxLength": 500 },
+        "cancellationReason": { "type": "string", "maxLength": 300 },
+        "paymentMethod": { "type": "string", "enum": ["Pay at Garage", "Cash", "UPI Recorded"] },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Recorded"] },
+        "reviewSubmitted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "customerId", "customerName", "garageId", "garageOwnerId", "garageName", "vehicleId", "vehicleLabel", "vehicleReg", "serviceId", "serviceName", "serviceCategory", "appointmentDate", "timeSlot", "status", "originalEstimateTotal", "commissionRate", "reviewSubmitted", "createdAt", "updatedAt"]
+    },
+    "BookingLock": {
+      "title": "BookingLock",
+      "description": "Deterministic atomic lock preventing duplicate vehicle-slot bookings.",
+      "type": "object",
+      "properties": {
+        "lockId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lockId", "bookingId", "customerId", "createdAt"]
+    },
+    "BookingStatusHistory": {
+      "title": "BookingStatusHistory",
+      "description": "Immutable timestamped status transition record.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromStatus": { "type": "string", "maxLength": 40 },
+        "toStatus": { "type": "string", "maxLength": 40 },
+        "changedByUid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "changedByRole": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["historyId", "bookingId", "customerId", "garageId", "garageOwnerId", "fromStatus", "toStatus", "changedByUid", "changedByRole", "createdAt"]
+    },
+    "Estimate": {
+      "title": "Estimate",
+      "description": "Original or revised inspection estimate requiring customer approval.",
+      "type": "object",
+      "properties": {
+        "estimateId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "string", "enum": ["original", "revised"] },
+        "labourCharge": { "type": "number" },
+        "partsCost": { "type": "number" },
+        "additionalCharges": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "inspectionNotes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Submitted", "Approved", "Declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["estimateId", "bookingId", "customerId", "garageId", "garageOwnerId", "version", "labourCharge", "partsCost", "additionalCharges", "taxAmount", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "EstimateApproval": {
+      "title": "EstimateApproval",
+      "description": "Immutable customer approval decision for a revised estimate.",
+      "type": "object",
+      "properties": {
+        "approvalId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "estimateId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "decision": { "type": "string", "enum": ["Approved", "Declined"] },
+        "approvedAmount": { "type": "number" },
+        "customerRemark": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["approvalId", "estimateId", "bookingId", "customerId", "garageId", "decision", "approvedAmount", "createdAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Final booking invoice with commission and garage payout breakdown.",
+      "type": "object",
+      "properties": {
+        "invoiceId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "vehicleLabel": { "type": "string", "maxLength": 140 },
+        "servicesSummary": { "type": "string", "maxLength": 300 },
+        "labourCharge": { "type": "number" },
+        "partsCost": { "type": "number" },
+        "additionalCharges": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "finalTotal": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "garagePayable": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Recorded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceId", "invoiceNumber", "bookingId", "customerId", "customerName", "garageId", "garageOwnerId", "garageName", "servicesSummary", "labourCharge", "partsCost", "additionalCharges", "taxAmount", "finalTotal", "commissionRate", "commissionAmount", "garagePayable", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "VehicleServiceHistory": {
+      "title": "VehicleServiceHistory",
+      "description": "Permanent vehicle maintenance and repair record.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "serviceDate": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "servicesPerformed": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "partsReplaced": { "type": "string", "maxLength": 300 },
+        "labourCharges": { "type": "number" },
+        "finalBill": { "type": "number" },
+        "mechanicNotes": { "type": "string", "maxLength": 500 },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "nextRecommendedServiceDate": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "vehicleId", "customerId", "bookingId", "garageId", "garageOwnerId", "garageName", "serviceDate", "servicesPerformed", "labourCharges", "finalBill", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer rating and review for a completed booking.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "isVerifiedBooking": { "type": "boolean" },
+        "garageResponse": { "type": "string", "maxLength": 500 },
+        "moderationStatus": { "type": "string", "enum": ["Published", "Flagged", "Hidden"] },
+        "reportReason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "bookingId", "customerId", "customerName", "garageId", "garageOwnerId", "garageName", "rating", "comment", "isVerifiedBooking", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification item.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "type": { "type": "string", "enum": ["booking", "inspection", "estimate", "completion", "reminder", "support"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "title", "message", "type", "isRead", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer care and refund request ticket.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["Booking Issue", "Billing & Estimate", "Service Quality", "Refund Request", "General Enquiry"] },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Resolved", "Closed"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "refundRequested": { "type": "boolean" },
+        "refundStatus": { "type": "string", "enum": ["None", "Requested", "Approved", "Settled"] },
+        "satisfactionRating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "customerId", "customerName", "category", "priority", "status", "subject", "description", "refundRequested", "refundStatus", "createdAt", "updatedAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Message thread item for a support ticket; internal notes restricted to admins.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["customer", "super_admin"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "isInternalNote": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "ticketId", "customerId", "senderUid", "senderRole", "senderName", "body", "isInternalNote", "createdAt"]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "Commission and partner payout ledger record.",
+      "type": "object",
+      "properties": {
+        "settlementId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageOwnerId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "garageName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "bookingId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grossAmount": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "garagePayable": { "type": "number" },
+        "variableCostEstimate": { "type": "number" },
+        "settlementStatus": { "type": "string", "enum": ["Pending", "Settled", "Refunded"] },
+        "referenceNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["settlementId", "garageId", "garageOwnerId", "garageName", "bookingId", "grossAmount", "commissionRate", "commissionAmount", "garagePayable", "variableCostEstimate", "settlementStatus", "createdAt", "updatedAt"]
+    },
+    "PlatformSetting": {
+      "title": "PlatformSetting",
+      "description": "Configurable financial and operational assumptions managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "defaultCommissionRate": { "type": "number" },
+        "avgTransactionAssumption": { "type": "number" },
+        "expectedRevenuePerTx": { "type": "number" },
+        "variableCostPerTx": { "type": "number" },
+        "monthlyFixedCost": { "type": "number" },
+        "pilotCity": { "type": "string", "maxLength": 60 },
+        "cancellationWindowHours": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultCommissionRate", "avgTransactionAssumption", "expectedRevenuePerTx", "variableCostPerTx", "monthlyFixedCost", "pilotCity", "cancellationWindowHours", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail for sensitive platform operations.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetCollection": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User accounts and roles" },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Verified Super Admin registry" },
+    "/customer_profiles/{userId}": { "schema": { "$ref": "#/entities/CustomerProfile" }, "description": "Private customer PII profiles" },
+    "/vehicles/{vehicleId}": { "schema": { "$ref": "#/entities/Vehicle" }, "description": "Registered customer vehicles" },
+    "/garages/{garageId}": { "schema": { "$ref": "#/entities/Garage" }, "description": "Garage partner workshops" },
+    "/garages/{garageId}/private/{docId}": { "schema": { "$ref": "#/entities/GaragePrivateCompliance" }, "description": "Restricted garage compliance and contact PII" },
+    "/garage_staff/{staffId}": { "schema": { "$ref": "#/entities/GarageStaff" }, "description": "Mechanics and advisors assigned to garages" },
+    "/garage_staff_invites/{inviteEmail}": { "schema": { "$ref": "#/entities/GarageStaff" }, "description": "Email-verified staff role claim invitations" },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/ServiceCategoryItem" }, "description": "Master service catalogue" },
+    "/service_prices/{priceId}": { "schema": { "$ref": "#/entities/ServicePrice" }, "description": "Garage service pricing estimates" },
+    "/bookings/{bookingId}": { "schema": { "$ref": "#/entities/Booking" }, "description": "Service appointment bookings" },
+    "/booking_locks/{lockId}": { "schema": { "$ref": "#/entities/BookingLock" }, "description": "Atomic slot locks preventing duplicate bookings" },
+    "/booking_status_history/{historyId}": { "schema": { "$ref": "#/entities/BookingStatusHistory" }, "description": "Immutable booking lifecycle audit trail" },
+    "/estimates/{estimateId}": { "schema": { "$ref": "#/entities/Estimate" }, "description": "Original and revised repair estimates" },
+    "/estimate_approvals/{approvalId}": { "schema": { "$ref": "#/entities/EstimateApproval" }, "description": "Customer estimate approval decisions" },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Final service invoices" },
+    "/vehicle_service_history/{recordId}": { "schema": { "$ref": "#/entities/VehicleServiceHistory" }, "description": "Permanent vehicle service history" },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Verified customer reviews" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications" },
+    "/support_tickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Customer support and refund tickets" },
+    "/support_messages/{messageId}": { "schema": { "$ref": "#/entities/SupportMessage" }, "description": "Support replies and admin-only internal notes" },
+    "/settlements/{settlementId}": { "schema": { "$ref": "#/entities/Settlement" }, "description": "Commission and partner payout ledger" },
+    "/platform_settings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSetting" }, "description": "Configurable financial and operational settings" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable administrative audit logs" }
+  }
+}
